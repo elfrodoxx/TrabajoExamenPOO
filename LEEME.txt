@@ -1,0 +1,70 @@
+MAQUINARIA - PROYECTO BASE EP3
+===============================
+
+Ejecución: clase cl.duoc.maquinaria.Launcher (o mvn javafx:run).
+Mientras no asignes tu implementación de MaquinaDAO, la ventana se abre
+y el área de mensajes indica que aún no hay una implementación asignada.
+
+
+ESTRUCTURA
+----------
+cl.duoc.maquinaria
+  Launcher, App              Inicio de la aplicación (no modificar).
+  model/                     Maquina, Excavadora, CargadorFrontal, Certificable (no modificar).
+  dao/                       MaquinaDAO y PersistenciaException (no modificar).
+  conexion/ConexionBD        Datos de conexión: COMPLETAR.
+  controller/MainController  Controlador de la ventana: asignar el DAO
+                             (marca "EP3"); no modificar el resto.
+resources/cl/duoc/maquinaria/view
+  main-view.fxml             Ventana principal (no modificar).
+pom.xml                      Agregar el conector JDBC (marca "EP3").
+scripts/                     maquinaria_mysql.sql y maquinaria_oracle.sql:
+                             ejecuta el de tu motor (no modificar).
+
+
+MODELO
+------
+Maquina (abstracta)
+  int getId() / void setId(int id)              0 mientras no está almacenado.
+  String getCodigo() / setCodigo(String)        No nulo ni vacío.
+  int getHorasUso() / setHorasUso(int)          Entre 0 y 20000.
+  double getPotencia() / setPotencia(double)    Mayor que cero.
+  String getTipo()                              "Excavadora" o "Cargador Frontal".
+  double calcularCostoServicio()            Costo del servicio, en pesos.
+  Los set lanzan IllegalArgumentException con un mensaje si el dato es inválido.
+
+Excavadora extends Maquina implements Certificable
+  Excavadora(String codigo, int horasUso, double potencia, double pesoToneladas, boolean mantencionAlDia, boolean certificacion)
+  double getPesoToneladas() / setPesoToneladas(double)Mayor que cero.
+  boolean isMantencionAlDia() / setMantencionAlDia(boolean)
+  boolean isCertificacion() / setCertificacion(boolean)
+  Costo: $150.000; +25% si no cuenta con mantención al día.
+
+CargadorFrontal extends Maquina
+  CargadorFrontal(String codigo, int horasUso, double potencia, double capacidadBalde)
+  double getCapacidadBalde() / setCapacidadBalde(double)Mayor que cero.
+  Costo: $120.000; +20% si la capacidad del balde supera 3 metros cúbicos.
+
+Certificable (interfaz)
+  boolean isCertificacion()
+  void setCertificacion(boolean)
+
+
+ACCESO A DATOS
+--------------
+MaquinaDAO (interfaz)
+  List<Maquina> obtenerTodos()   Todos los registros, cada uno como Excavadora o
+                             CargadorFrontal, con todos sus datos y su id.
+  void insertar(Maquina x)       Guarda un registro nuevo (el id lo genera la BD).
+  void actualizar(Maquina x)     Modifica el registro con el mismo id.
+  void eliminar(int id)      Elimina el registro con ese id.
+  Todas lanzan PersistenciaException si la operación no puede completarse.
+
+PersistenciaException(String mensaje)
+PersistenciaException(String mensaje, Throwable causa)
+  La ventana muestra getMessage() en el área de mensajes.
+
+ConexionBD
+  static Connection getConnection() throws SQLException
+  Entrega una conexión abierta con los datos URL, USUARIO y CLAVE.
+  Quien la utiliza debe cerrarla.
