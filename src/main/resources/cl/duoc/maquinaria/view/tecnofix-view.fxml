@@ -33,6 +33,7 @@
         <Button text="Nueva reparación" onAction="#onNuevo"/>
         <Button text="Editar" onAction="#onEditar"/>
         <Button text="Eliminar" onAction="#onEliminar"/>
+        <Button text="Gestionar clientes" onAction="#onClientes" styleClass="boton-secundario"/>
     </HBox>
     <Label fx:id="lblMensaje" maxWidth="Infinity" minHeight="34" wrapText="true"/>
 </VBox>

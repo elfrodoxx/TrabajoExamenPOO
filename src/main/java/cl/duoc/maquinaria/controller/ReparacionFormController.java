@@ -1,8 +1,6 @@
 package cl.duoc.maquinaria.controller;
 
-import cl.duoc.maquinaria.dao.ClienteDAO;
 import cl.duoc.maquinaria.dao.ClienteMysqlDAO;
-import cl.duoc.maquinaria.dao.EquipoDAO;
 import cl.duoc.maquinaria.dao.EquipoMysqlDAO;
 import cl.duoc.maquinaria.dao.PersistenciaException;
 import cl.duoc.maquinaria.model.Cliente;
@@ -10,6 +8,8 @@ import cl.duoc.maquinaria.model.Equipo;
 import cl.duoc.maquinaria.model.EstadoReparacion;
 import cl.duoc.maquinaria.model.Notebook;
 import cl.duoc.maquinaria.model.PCEscritorio;
+import cl.duoc.maquinaria.repository.ClienteRepository;
+import cl.duoc.maquinaria.repository.EquipoRepository;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
@@ -18,8 +18,10 @@ import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 
 public class ReparacionFormController {
-    private final EquipoDAO equipoDAO = new EquipoMysqlDAO();
-    private final ClienteDAO clienteDAO = new ClienteMysqlDAO();
+    private final EquipoRepository equipoRepository =
+            new EquipoRepository(new EquipoMysqlDAO());
+    private final ClienteRepository clienteRepository =
+            new ClienteRepository(new ClienteMysqlDAO());
     private Equipo equipoOriginal;
 
     @FXML private ComboBox<String> cbTipo;
@@ -43,7 +45,7 @@ public class ReparacionFormController {
         cbTipo.valueProperty().addListener((obs, oldValue, value) -> actualizarCamposPorTipo());
         cbCliente.setItems(FXCollections.observableArrayList());
         try {
-            cbCliente.getItems().setAll(clienteDAO.obtenerTodos());
+            cbCliente.getItems().setAll(clienteRepository.obtenerTodos());
         } catch (PersistenciaException e) {
             mostrarError(e.getMessage());
         }
@@ -79,11 +81,11 @@ public class ReparacionFormController {
             Cliente cliente = crearClienteSeleccionado();
             Equipo equipo = crearEquipo(cliente);
             if (equipoOriginal == null) {
-                equipoDAO.insertar(equipo);
+                equipoRepository.insertar(equipo);
             } else {
                 equipo.setId(equipoOriginal.getId());
                 equipo.setCodigo(equipoOriginal.getCodigo());
-                equipoDAO.actualizar(equipo);
+                equipoRepository.actualizar(equipo);
             }
             cerrar();
         } catch (IllegalArgumentException | PersistenciaException e) {

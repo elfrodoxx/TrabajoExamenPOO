@@ -1,10 +1,10 @@
 package cl.duoc.maquinaria.controller;
 
-import cl.duoc.maquinaria.dao.EquipoDAO;
 import cl.duoc.maquinaria.dao.EquipoMysqlDAO;
 import cl.duoc.maquinaria.dao.PersistenciaException;
 import cl.duoc.maquinaria.model.Diagnosticable;
 import cl.duoc.maquinaria.model.Equipo;
+import cl.duoc.maquinaria.repository.EquipoRepository;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -25,7 +25,8 @@ import java.io.IOException;
 import java.util.Locale;
 
 public class MainController {
-    private final EquipoDAO dao = new EquipoMysqlDAO();
+    private final EquipoRepository equipoRepository =
+            new EquipoRepository(new EquipoMysqlDAO());
     private static final Locale LOCALE_CL = Locale.forLanguageTag("es-CL");
 
     @FXML private TextField txtBuscar;
@@ -64,6 +65,23 @@ public class MainController {
 
     @FXML private void onNuevo() { abrirFormulario(null); }
 
+    @FXML private void onClientes() {
+        try {
+            FXMLLoader loader = new FXMLLoader(MainController.class.getResource(
+                    "/cl/duoc/maquinaria/view/clientes-view.fxml"));
+            Scene scene = new Scene(loader.load());
+            Stage ventana = new Stage();
+            ventana.setTitle("TecnoFix - Gestión de clientes");
+            ventana.initOwner(tablaReparaciones.getScene().getWindow());
+            ventana.initModality(Modality.APPLICATION_MODAL);
+            ventana.setScene(scene);
+            ventana.showAndWait();
+            cargarReparaciones();
+        } catch (IOException e) {
+            mostrar("No se pudo abrir la gestión de clientes: " + e.getMessage(), "mensaje-error");
+        }
+    }
+
     @FXML private void onEditar() {
         Equipo seleccionada = tablaReparaciones.getSelectionModel().getSelectedItem();
         if (seleccionada == null) {
@@ -85,7 +103,7 @@ public class MainController {
         confirmacion.setContentText("Esta acción no se puede deshacer.");
         if (confirmacion.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         try {
-            dao.eliminar(seleccionada.getId());
+            equipoRepository.eliminar(seleccionada.getId());
             cargarReparaciones();
             mostrar("Reparación eliminada correctamente.", "mensaje-exito");
         } catch (PersistenciaException e) {
@@ -114,7 +132,7 @@ public class MainController {
 
     private void cargarReparaciones() {
         try {
-            reparaciones.setAll(dao.obtenerTodos());
+            reparaciones.setAll(equipoRepository.obtenerTodos());
             filtrar(txtBuscar.getText());
             lblCantidad.setText("Registros: " + reparaciones.size());
             double total = reparaciones.stream().mapToDouble(Equipo::calcularCosto).sum();
