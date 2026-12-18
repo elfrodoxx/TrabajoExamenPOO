@@ -1,17 +1,18 @@
 package cl.duoc.maquinaria.controller;
 
-import cl.duoc.maquinaria.dao.MaquinaDAO;
-import cl.duoc.maquinaria.dao.MaquinaMysqlDAO;
+import cl.duoc.maquinaria.dao.EquipoDAO;
+import cl.duoc.maquinaria.dao.EquipoMysqlDAO;
 import cl.duoc.maquinaria.dao.PersistenciaException;
-import cl.duoc.maquinaria.model.Maquina;
-import cl.duoc.maquinaria.model.Excavadora;
-import cl.duoc.maquinaria.model.CargadorFrontal;
+import cl.duoc.maquinaria.model.Diagnosticable;
+import cl.duoc.maquinaria.model.Equipo;
+import cl.duoc.maquinaria.model.EstadoReparacion;
+import cl.duoc.maquinaria.model.Notebook;
+import cl.duoc.maquinaria.model.PCEscritorio;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -20,91 +21,79 @@ import javafx.scene.control.TextField;
 
 import java.util.Locale;
 
-/**
- * Controlador de la ventana principal: formulario, tabla y área de mensajes.
- * Accede a los datos únicamente a través de la interfaz MaquinaDAO.
- */
 public class MainController {
 
-    // =====================================================================
-    // EP3: asigna aquí tu implementación de MaquinaDAO
-    //      (por ejemplo: = new MiImplementacionDAO();).
-    //      No es necesario modificar ninguna otra parte de esta clase.
-    // =====================================================================
-    private final MaquinaDAO dao = new MaquinaMysqlDAO();
-
-
+    private final EquipoDAO dao = new EquipoMysqlDAO();
     private static final Locale LOCALE_CL = Locale.forLanguageTag("es-CL");
 
     @FXML private ComboBox<String> cbTipo;
-    @FXML private TextField txtCodigo;
-    @FXML private TextField txtHorasUso;
-    @FXML private TextField txtPotencia;
-    @FXML private TextField txtPesoToneladas;
-    @FXML private CheckBox chkMantencionAlDia;
-    @FXML private CheckBox chkCertificacion;
-    @FXML private TextField txtCapacidadBalde;
+    @FXML private TextField txtMarca;
+    @FXML private TextField txtModelo;
+    @FXML private TextField txtDescripcionFalla;
+    @FXML private ComboBox<EstadoReparacion> cbEstado;
+    @FXML private TextField txtPulgadasPantalla;
+    @FXML private ComboBox<String> cbEstadoBateria;
+    @FXML private TextField txtPotenciaFuente;
+    @FXML private TextField txtTipoGabinete;
     @FXML private Button btnRegistrar;
     @FXML private Button btnCancelar;
 
-    @FXML private TableView<Maquina> tabla;
-    @FXML private TableColumn<Maquina, Integer> colId;
-    @FXML private TableColumn<Maquina, String> colTipo;
-    @FXML private TableColumn<Maquina, String> colCodigo;
-    @FXML private TableColumn<Maquina, Integer> colHorasUso;
-    @FXML private TableColumn<Maquina, Double> colPotencia;
-    @FXML private TableColumn<Maquina, String> colCosto;
-
+    @FXML private TableView<Equipo> tablaReparaciones;
+    @FXML private TableColumn<Equipo, Integer> colId;
+    @FXML private TableColumn<Equipo, String> colCodigo;
+    @FXML private TableColumn<Equipo, String> colTipo;
+    @FXML private TableColumn<Equipo, String> colEstado;
+    @FXML private TableColumn<Equipo, String> colCosto;
     @FXML private Label lblMensaje;
 
-    /** Registro que se está editando; null cuando el formulario registra uno nuevo. */
-    private Maquina enEdicion;
+    private Equipo equipoEnEdicion;
 
     @FXML
     private void initialize() {
-        cbTipo.setItems(FXCollections.observableArrayList(Excavadora.TIPO, CargadorFrontal.TIPO));
+        cbTipo.setItems(FXCollections.observableArrayList(Notebook.TIPO, PCEscritorio.TIPO));
+        cbEstado.setItems(FXCollections.observableArrayList(EstadoReparacion.values()));
+        cbEstadoBateria.setItems(FXCollections.observableArrayList("Buena", "Regular", "Mala"));
         cbTipo.valueProperty().addListener((obs, anterior, actual) -> actualizarCamposPorTipo());
 
         colId.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getId()));
-        colTipo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getTipo()));
         colCodigo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCodigo()));
-        colHorasUso.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getHorasUso()));
-        colPotencia.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getPotencia()));
+        colTipo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getTipo()));
+        colEstado.setCellValueFactory(c ->
+                new SimpleStringProperty(c.getValue().getEstado().toString()));
         colCosto.setCellValueFactory(c ->
-                new SimpleStringProperty(formatearCosto(c.getValue().calcularCostoServicio())));
-        tabla.setPlaceholder(new Label("No hay máquinas para mostrar."));
+                new SimpleStringProperty(formatearCosto(c.getValue().calcularCosto())));
+        tablaReparaciones.setPlaceholder(new Label("No hay reparaciones para mostrar."));
 
         limpiarFormulario();
-        cargarTabla();
+        cargarReparaciones();
     }
-
-    // ---------------------------------------------------------------- acciones
 
     @FXML
     private void onRegistrar() {
         if (!hayDao()) {
             return;
         }
-        Maquina maquina;
+        Equipo equipo;
         try {
-            maquina = crearDesdeFormulario();
+            equipo = crearDesdeFormulario();
         } catch (IllegalArgumentException e) {
             mostrarError(e.getMessage());
             return;
         }
 
         try {
-            if (enEdicion == null) {
-                dao.insertar(maquina);
-                cargarTabla();
+            if (equipoEnEdicion == null) {
+                dao.insertar(equipo);
+                cargarReparaciones();
                 limpiarFormulario();
-                mostrarExito(describir(maquina) + " registrada correctamente.");
+                mostrarExito(describir(equipo) + " registrada correctamente.");
             } else {
-                maquina.setId(enEdicion.getId());
-                dao.actualizar(maquina);
-                cargarTabla();
+                equipo.setId(equipoEnEdicion.getId());
+                equipo.setCodigo(equipoEnEdicion.getCodigo());
+                dao.actualizar(equipo);
+                cargarReparaciones();
                 limpiarFormulario();
-                mostrarExito(describir(maquina) + " actualizada correctamente.");
+                mostrarExito(describir(equipo) + " actualizada correctamente.");
             }
         } catch (PersistenciaException e) {
             mostrarError(e.getMessage());
@@ -113,29 +102,32 @@ public class MainController {
 
     @FXML
     private void onEditar() {
-        Maquina seleccionada = tabla.getSelectionModel().getSelectedItem();
+        Equipo seleccionada = tablaReparaciones.getSelectionModel().getSelectedItem();
         if (seleccionada == null) {
-            mostrarError("Selecciona una máquina de la tabla para editar.");
+            mostrarError("Selecciona una reparación de la tabla para editar.");
             return;
         }
-        enEdicion = seleccionada;
+        equipoEnEdicion = seleccionada;
         cbTipo.setValue(seleccionada.getTipo());
         cbTipo.setDisable(true);
-        txtCodigo.setText(seleccionada.getCodigo());
-        txtHorasUso.setText(String.valueOf(seleccionada.getHorasUso()));
-        txtPotencia.setText(String.valueOf(seleccionada.getPotencia()));
-        if (seleccionada instanceof Excavadora excavadora) {
-            txtPesoToneladas.setText(String.valueOf(excavadora.getPesoToneladas()));
-            chkMantencionAlDia.setSelected(excavadora.isMantencionAlDia());
-            chkCertificacion.setSelected(excavadora.isCertificacion());
-        } else if (seleccionada instanceof CargadorFrontal cargadorFrontal) {
-            txtCapacidadBalde.setText(String.valueOf(cargadorFrontal.getCapacidadBalde()));
+        txtMarca.setText(seleccionada.getMarca());
+        txtModelo.setText(seleccionada.getModelo());
+        txtDescripcionFalla.setText(seleccionada.getDescripcionFalla());
+        cbEstado.setValue(seleccionada.getEstado());
+        if (seleccionada instanceof Notebook notebook) {
+            txtPulgadasPantalla.setText(String.valueOf(notebook.getPulgadasPantalla()));
+            cbEstadoBateria.setValue(notebook.getEstadoBateria());
+        } else if (seleccionada instanceof PCEscritorio pcEscritorio) {
+            txtPotenciaFuente.setText(String.valueOf(pcEscritorio.getPotenciaFuente()));
+            txtTipoGabinete.setText(pcEscritorio.getTipoGabinete());
         }
         btnRegistrar.setText("Guardar cambios");
         btnCancelar.setDisable(false);
-        txtCodigo.requestFocus();
-        mostrarInfo("Editando " + describir(seleccionada)
-                + ". Modifica los datos y presiona Guardar cambios.");
+        txtMarca.requestFocus();
+        String diagnostico = seleccionada instanceof Diagnosticable diagnosticable
+                ? " Diagnóstico: " + diagnosticable.generarDiagnostico()
+                : "";
+        mostrarInfo("Editando " + describir(seleccionada) + "." + diagnostico);
     }
 
     @FXML
@@ -149,60 +141,67 @@ public class MainController {
         if (!hayDao()) {
             return;
         }
-        Maquina seleccionada = tabla.getSelectionModel().getSelectedItem();
+        Equipo seleccionada = tablaReparaciones.getSelectionModel().getSelectedItem();
         if (seleccionada == null) {
-            mostrarError("Selecciona una máquina de la tabla para eliminar.");
+            mostrarError("Selecciona una reparación de la tabla para eliminar.");
             return;
         }
         try {
             dao.eliminar(seleccionada.getId());
-            if (enEdicion != null && enEdicion.getId() == seleccionada.getId()) {
+            if (equipoEnEdicion != null && equipoEnEdicion.getId() == seleccionada.getId()) {
                 limpiarFormulario();
             }
-            cargarTabla();
+            cargarReparaciones();
             mostrarExito(describir(seleccionada) + " eliminada correctamente.");
         } catch (PersistenciaException e) {
             mostrarError(e.getMessage());
         }
     }
 
-    // ---------------------------------------------------------------- apoyo
-
-    /** Vuelve a leer todos los registros desde el almacenamiento y los muestra en la tabla. */
-    private void cargarTabla() {
+    private void cargarReparaciones() {
         if (!hayDao()) {
-            tabla.getItems().clear();
+            tablaReparaciones.getItems().clear();
             return;
         }
         try {
-            tabla.setItems(FXCollections.observableArrayList(dao.obtenerTodos()));
+            tablaReparaciones.setItems(FXCollections.observableArrayList(dao.obtenerTodos()));
         } catch (PersistenciaException e) {
-            tabla.getItems().clear();
+            tablaReparaciones.getItems().clear();
             mostrarError("Error al leer la información: " + e.getMessage());
         }
     }
 
     private boolean hayDao() {
         if (dao == null) {
-            mostrarError("Aún no hay una implementación de MaquinaDAO asignada en MainController.");
+            mostrarError("Aún no hay una implementación de EquipoDAO asignada en MainController.");
             return false;
         }
         return true;
     }
 
-    private Maquina crearDesdeFormulario() {
+    private Equipo crearDesdeFormulario() {
         String tipo = cbTipo.getValue();
         if (tipo == null) {
-            throw new IllegalArgumentException("Selecciona el tipo.");
+            throw new IllegalArgumentException("Selecciona el tipo de equipo.");
         }
-        String codigo = txtCodigo.getText();
-        int horasUso = leerEntero(txtHorasUso.getText(), "Horas de uso: debe ser un número entero.");
-        double potencia = leerDecimal(txtPotencia.getText(), "Potencia: debe ser un número.");
+        if (cbEstado.getValue() == null) {
+            throw new IllegalArgumentException("Selecciona el estado de la reparación.");
+        }
+        String marca = txtMarca.getText();
+        String modelo = txtModelo.getText();
+        String descripcionFalla = txtDescripcionFalla.getText();
 
-        if (Excavadora.TIPO.equals(tipo)) {
-            return new Excavadora(codigo, horasUso, potencia, leerDecimal(txtPesoToneladas.getText(), "Peso: debe ser un número."), chkMantencionAlDia.isSelected(), chkCertificacion.isSelected());
+        if (Notebook.TIPO.equals(tipo)) {
+            if (cbEstadoBateria.getValue() == null) {
+                throw new IllegalArgumentException("Selecciona el estado de la batería.");
+            }
+            return new Notebook(marca, modelo, descripcionFalla, cbEstado.getValue(),
+                    leerDecimal(txtPulgadasPantalla.getText(), "Tamaño de pantalla: debe ser un número."),
+                    cbEstadoBateria.getValue());
         }
-        return new CargadorFrontal(codigo, horasUso, potencia, leerDecimal(txtCapacidadBalde.getText(), "Capacidad balde: debe ser un número."));
+        return new PCEscritorio(marca, modelo, descripcionFalla, cbEstado.getValue(),
+                leerEntero(txtPotenciaFuente.getText(), "Potencia de fuente: debe ser un número entero."),
+                txtTipoGabinete.getText());
     }
 
     private int leerEntero(String texto, String mensajeError) {
@@ -222,33 +221,34 @@ public class MainController {
     }
 
     private void actualizarCamposPorTipo() {
-        boolean esTipo1 = Excavadora.TIPO.equals(cbTipo.getValue());
-        boolean esTipo2 = CargadorFrontal.TIPO.equals(cbTipo.getValue());
-        txtPesoToneladas.setDisable(!esTipo1);
-        chkMantencionAlDia.setDisable(!esTipo1);
-        chkCertificacion.setDisable(!esTipo1);
-        txtCapacidadBalde.setDisable(!esTipo2);
+        boolean esNotebook = Notebook.TIPO.equals(cbTipo.getValue());
+        boolean esPCEscritorio = PCEscritorio.TIPO.equals(cbTipo.getValue());
+        txtPulgadasPantalla.setDisable(!esNotebook);
+        cbEstadoBateria.setDisable(!esNotebook);
+        txtPotenciaFuente.setDisable(!esPCEscritorio);
+        txtTipoGabinete.setDisable(!esPCEscritorio);
     }
 
     private void limpiarFormulario() {
-        enEdicion = null;
+        equipoEnEdicion = null;
         cbTipo.setDisable(false);
         cbTipo.setValue(null);
-        txtCodigo.clear();
-        txtHorasUso.clear();
-        txtPotencia.clear();
-        txtPesoToneladas.clear();
-        chkMantencionAlDia.setSelected(false);
-        chkCertificacion.setSelected(false);
-        txtCapacidadBalde.clear();
-        btnRegistrar.setText("Registrar");
+        txtMarca.clear();
+        txtModelo.clear();
+        txtDescripcionFalla.clear();
+        cbEstado.setValue(EstadoReparacion.RECIBIDO);
+        txtPulgadasPantalla.clear();
+        cbEstadoBateria.setValue(null);
+        txtPotenciaFuente.clear();
+        txtTipoGabinete.clear();
+        btnRegistrar.setText("Registrar reparación");
         btnCancelar.setDisable(true);
         actualizarCamposPorTipo();
-        tabla.getSelectionModel().clearSelection();
+        tablaReparaciones.getSelectionModel().clearSelection();
     }
 
-    private String describir(Maquina registro) {
-        return registro.getCodigo() + " (" + registro.getTipo() + ")";
+    private String describir(Equipo equipo) {
+        return equipo.getCodigo() + " (" + equipo.getTipo() + ")";
     }
 
     private String formatearCosto(double costo) {

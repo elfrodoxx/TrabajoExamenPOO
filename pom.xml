@@ -7,7 +7,7 @@
     <groupId>cl.duoc</groupId>
     <artifactId>maquinaria</artifactId>
     <version>1.0</version>
-    <name>Maquinaria</name>
+    <name>TecnoFix</name>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
